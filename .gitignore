@@ -1,6 +1,7 @@
 output/
 __pycache__/
 *.pyc
-*.pth
-*.safetensors
-*.bin
+model_7b_debut/
+model_7b_deuxieme_entrainement_debut/
+model_7b_milieu_0.22/
+model_meilleur/optimizer*.pt

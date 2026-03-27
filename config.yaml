@@ -20,19 +20,19 @@ num_train_epochs: 4
 per_device_train_batch_size: 2
 per_device_eval_batch_size: 2
 gradient_accumulation_steps: 4  # 2*4*2 GPUs = 16 (adapter nb_gpus si besoin)
-learning_rate: 2.0e-4
+learning_rate: 5.0e-5
 lr_scheduler_type: "cosine"
 warmup_steps: 100
 weight_decay: 0.0
-fp16: true
-bf16: false
+max_grad_norm: 1.0
+fp16: false
+bf16: true
 
 # AdamW (paper defaults)
 adam_beta1: 0.9
 adam_beta2: 0.999
 adam_epsilon: 1.0e-8
 
-max_seq_length: 4096
 # Logging & saving
 logging_steps: 10
 save_steps: 50

@@ -105,40 +105,52 @@ for split in ("validation", "test"):
 
 print(f"Train: {len(train_ds)}  |  Eval: {len(eval_ds) if eval_ds else 0}")
 
-# ── Modèle ────────────────────────────────────────────────────────
+# ── Modèle + chargement LoRA depuis checkpoint ───────────────────
+# Mets ici le chemin vers tes fichiers LoRA uploadés sur Colab
+LORA_CHECKPOINT = "./model_7b_millieu_o.22"  # adapter_model.safetensors + adapter_config.json
+
 model = AutoModelForCausalLM.from_pretrained(
-    MODEL_DIR, dtype=torch.bfloat16, trust_remote_code=True)
+    MODEL_DIR, torch_dtype=torch.bfloat16, trust_remote_code=True)
 model.config.use_cache = False
 
 # ── LoRA ──────────────────────────────────────────────────────────
-# r=32 : bon équilibre capacité/overfitting pour 7B
-# alpha=64 : = 2*r, scaling optimal
 lora_cfg = LoraConfig(
     task_type=TaskType.CAUSAL_LM,
     r=32, lora_alpha=64, lora_dropout=0.05,
     target_modules="all-linear", bias="none",
 )
 
+# Charger les poids LoRA du checkpoint si disponible
+if os.path.exists(LORA_CHECKPOINT):
+    from peft import PeftModel
+    print(f"Chargement des poids LoRA depuis {LORA_CHECKPOINT}")
+    model = PeftModel.from_pretrained(model, LORA_CHECKPOINT)
+    model = model.merge_and_unload()  # fusionne LoRA dans le modèle de base
+    print("Poids LoRA charges et fusionnes. On repart avec un nouveau LoRA par-dessus.")
+else:
+    print("Pas de checkpoint LoRA trouve, training from scratch")
+
 # ── Training ──────────────────────────────────────────────────────
 training_args = TrainingArguments(
     output_dir=OUTPUT_DIR,
-    num_train_epochs=1,           # 1 epoch 7B ≈ 8-10h sur A100
+    num_train_epochs=1,
     per_device_train_batch_size=2,
     per_device_eval_batch_size=2,
-    gradient_accumulation_steps=8, # batch effectif = 16
-    learning_rate=5e-4,            # LR plus élevé = convergence plus rapide
+    gradient_accumulation_steps=8,
+    learning_rate=5e-5,            # LR conservateur pour stabilité
+    max_grad_norm=1.0,             # gradient clipping anti-explosion
     lr_scheduler_type="cosine",
-    warmup_ratio=0.05,             # warmup proportionnel (5% des steps)
-    bf16=True,                     # bf16 > fp16 sur A100 (plus stable)
+    warmup_ratio=0.03,
+    bf16=True,
     fp16=False,
     logging_steps=10,
     save_steps=200,
     eval_strategy="no",
     save_total_limit=3,
-    weight_decay=0.01,             # regularisation légère
+    weight_decay=0.01,
     gradient_checkpointing=True,
     gradient_checkpointing_kwargs={"use_reentrant": False},
-    dataloader_num_workers=2,      # chargement dataset en parallèle
+    dataloader_num_workers=2,
     report_to="none",
     seed=42,
 )
